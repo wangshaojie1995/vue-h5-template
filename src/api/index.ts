@@ -1,12 +1,5 @@
-import useAxiosApi from '/@/utils/useAxiosApi';
-
-/**
- * 账号密码登录
- * @returns UseAxiosReturn
- */
-export function loginPassword() {
-  return useAxiosApi(`/api/login`, {
-    method: 'POST',
-    data: { name: '123' },
-  });
-}
+export * from './client';
+export * from './modules/auth';
+export * from './modules/examples';
+export * from './modules/projects';
+export * from './modules/user';

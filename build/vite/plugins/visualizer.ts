@@ -1,19 +1,16 @@
 /**
- * @name ConfigVisualizerConfig
+ * @name ConfigVisualizerPlugin
  * @description 打包体积分析
  */
 
-import visualizer from 'rollup-plugin-visualizer';
-import { IsReport } from '../../constant';
+import { visualizer } from 'rollup-plugin-visualizer';
+import type { PluginOption } from 'vite';
 
-export function ConfigVisualizerConfig() {
-  if (IsReport) {
-    return visualizer({
-      filename: './node_modules/.cache/visualizer/stats.html',
-      open: true,
-      gzipSize: true,
-      brotliSize: true,
-    });
-  }
-  return [];
-}
+export const ConfigVisualizerPlugin = () => {
+  return visualizer({
+    filename: './dist/stats.html',
+    open: false,
+    gzipSize: true,
+    brotliSize: true,
+  }) as PluginOption;
+};

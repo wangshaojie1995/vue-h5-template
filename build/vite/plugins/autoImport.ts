@@ -1,22 +1,31 @@
 /**
- * @name AutoImportDeps
+ * @name ConfigAutoImportPlugin
  * @description 按需加载，自动引入
  */
 
 import AutoImport from 'unplugin-auto-import/vite';
-import { VarletUIResolver, VantResolver } from 'unplugin-vue-components/resolvers';
+import { VarletImportResolver } from '@varlet/import-resolver';
+import { VantResolver } from '@vant/auto-import-resolver';
+import type { Options } from 'unplugin-auto-import/types';
 
-export const AutoImportDeps = () => {
+function createUiResolvers(
+  framework: ViteEnv['VITE_UI_FRAMEWORK'],
+): NonNullable<Options['resolvers']> {
+  if (framework === 'varlet') return VarletImportResolver({ autoImport: true });
+  if (framework === 'vant') return [VantResolver()];
+  return [];
+}
+
+export const ConfigAutoImportPlugin = (
+  framework: ViteEnv['VITE_UI_FRAMEWORK'],
+  writeDeclarations = true,
+) => {
   return AutoImport({
-    dts: 'types/auto-imports.d.ts',
-    imports: [
-      'vue',
-      'pinia',
-      'vue-router',
-      {
-        '@vueuse/core': [],
-      },
-    ],
-    resolvers: [VarletUIResolver(), VantResolver()],
+    dts: writeDeclarations && 'types/auto-imports.d.ts',
+    imports: ['vue', 'pinia', 'vue-router'],
+    eslintrc: {
+      enabled: writeDeclarations,
+    },
+    resolvers: createUiResolvers(framework),
   });
 };

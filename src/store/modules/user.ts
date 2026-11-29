@@ -1,70 +1,55 @@
-import { loginPassword } from '/@/api';
-import { useCookies } from '@vueuse/integrations/useCookies';
+import { loginPassword } from '@/api/modules/auth';
+import type { LoginParams, LoginResult } from '@/api/modules/auth';
 import { defineStore } from 'pinia';
+import { ApiError } from '@/types/api/common';
 
-const { VITE_TOKEN_KEY } = import.meta.env;
-const token = useCookies().get(VITE_TOKEN_KEY as string);
+const pendingLogins = new WeakMap<object, AbortController>();
 
-interface StoreUser {
+interface UserState {
   token: string;
-  info: Record<any, any>;
+  info: LoginResult | null;
 }
 
-export const useUserStore = defineStore({
-  id: 'app-user',
-  state: (): StoreUser => ({
-    token: token,
-    info: {},
+export const useUserStore = defineStore('user', {
+  state: (): UserState => ({
+    token: '',
+    info: null,
   }),
   getters: {
-    getUserInfo(): any {
-      return this.info || {};
+    getUserInfo(): LoginResult | null {
+      return this.info;
     },
   },
   actions: {
-    setInfo(info: any) {
-      this.info = info ? info : '';
+    setInfo(info: LoginResult) {
+      this.info = info;
     },
-    login() {
-      return new Promise((resolve) => {
-        const { execute } = loginPassword();
-        execute().then((res) => {
-          this.setInfo(res);
-          resolve(res);
-        });
-      });
+    async login(params: LoginParams): Promise<LoginResult> {
+      this.cancelLogin();
+      const controller = new AbortController();
+      pendingLogins.set(this, controller);
+      try {
+        const res = await loginPassword(params, controller.signal);
+        if (controller.signal.aborted)
+          throw new ApiError('Login cancelled', { kind: 'cancelled' });
+        this.setInfo(res);
+        if (res.token) this.token = res.token;
+        return res;
+      } finally {
+        if (pendingLogins.get(this) === controller) pendingLogins.delete(this);
+      }
+    },
+    cancelLogin() {
+      pendingLogins.get(this)?.abort();
+      pendingLogins.delete(this);
+    },
+    logout() {
+      this.cancelLogin();
+      this.$reset();
     },
   },
   persist: {
-    key: 'token',
-    storage: localStorage,
-    paths: ['token'],
+    pick: ['token'],
+    storage: sessionStorage,
   },
 });
-// export const useUserStore = defineStore('app-user', () => {
-//   const Token = ref(token);
-//   const info = ref<Record<any, any>>({});
-//   const setInfo = (info: any) => {
-//     info.value = info ? info : '';
-//   };
-//   const getUserInfo = () => {
-//     return info || {};
-//   };
-//   const login = () => {
-//     return new Promise((resolve) => {
-//       const { data } = loginPassword();
-//       watch(data, () => {
-//         setInfo(data.value);
-//         // useCookies().set(VITE_TOKEN_KEY as string, data.value.token);
-//         resolve(data.value);
-//       });
-//     });
-//   };
-//   return {
-//     Token,
-//     info,
-//     setInfo,
-//     login,
-//     getUserInfo,
-//   };
-// });

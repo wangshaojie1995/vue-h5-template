@@ -6,68 +6,78 @@
 import type { PluginOption } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
-import vueSetupExtend from 'vite-plugin-vue-setup-extend';
-import { ConfigSvgIconsPlugin } from './svgIcons';
-import { AutoRegistryComponents } from './component';
-import { AutoImportDeps } from './autoImport';
-import { ConfigMockPlugin } from './mock';
-import { ConfigCompressPlugin } from './compress';
-import { ConfigPagesPlugin } from './pages';
-import { ConfigRestartPlugin } from './restart';
-import { ConfigProgressPlugin } from './progress';
-import { ConfigEruda } from './eruda';
-import { ConfigStyleImport } from './styleImport';
-import { ConfigImageminPlugin } from './imagemin';
-import { ConfigVisualizerConfig } from './visualizer';
+import { ConfigAutoComponentsPlugin } from './component.ts';
+import { ConfigAutoImportPlugin } from './autoImport.ts';
+import { ConfigMockPlugin } from './mock.ts';
+import { ConfigCompressPlugin } from './compress.ts';
+import { ConfigProgressPlugin } from './progress.ts';
+import { ConfigErudaPlugin } from './eruda.ts';
+import { ConfigVisualizerPlugin } from './visualizer.ts';
+import { ConfigSslPlugin } from './ssl.ts';
+import { ConfigPwaPlugin } from './pwa.ts';
+import { ConfigSvgIconsPlugin } from './svgIcons.ts';
+import { ConfigImageOptimizerPlugin } from './imageOptimizer.ts';
+import { ConfigAiMockPlugin } from './aiMock.ts';
 
 export function createVitePlugins(env: ViteEnv, isBuild: boolean) {
-  const { VITE_USE_MOCK, VITE_USE_ERUDA } = env;
+  const {
+    VITE_USE_MOCK,
+    VITE_USE_ERUDA,
+    VITE_USE_COMPRESS,
+    VITE_USE_REPORT,
+    VITE_USE_HTTPS,
+    VITE_PWA_ENABLED,
+    VITE_IMAGE_OPTIMIZE,
+    VITE_UI_FRAMEWORK,
+  } = env;
 
   const vitePlugins: (PluginOption | PluginOption[])[] = [
     // vue支持
     vue(),
     // JSX支持
     vueJsx(),
-    // setup语法糖组件名支持
-    vueSetupExtend(),
+    ConfigSvgIconsPlugin(),
   ];
 
-  // 自动按需引入组件
-  vitePlugins.push(AutoRegistryComponents());
+  // 自动按需引入组件、依赖 + 构建时显示进度条
+  vitePlugins.push(
+    ConfigAutoComponentsPlugin(VITE_UI_FRAMEWORK),
+    ConfigAutoImportPlugin(VITE_UI_FRAMEWORK),
+    ConfigProgressPlugin(),
+  );
 
-  // 自动按需引入依赖
-  vitePlugins.push(AutoImportDeps());
+  // eruda调试工具
+  if (VITE_USE_ERUDA) {
+    vitePlugins.push(ConfigErudaPlugin());
+  }
 
-  // 自动生成路由
-  vitePlugins.push(ConfigPagesPlugin());
+  // 打包分析工具
+  if (VITE_USE_REPORT) {
+    vitePlugins.push(ConfigVisualizerPlugin());
+  }
 
-  // 开启.gz压缩  rollup-plugin-gzip
-  vitePlugins.push(ConfigCompressPlugin());
+  // 数据 mock
+  if (VITE_USE_MOCK) {
+    vitePlugins.push(ConfigAiMockPlugin(), ConfigMockPlugin(isBuild));
+  }
 
-  // 监听配置文件改动重启
-  vitePlugins.push(ConfigRestartPlugin());
+  if (VITE_USE_HTTPS) {
+    // 引入模拟 SSl 证书
+    vitePlugins.push(ConfigSslPlugin());
+  }
 
-  // 构建时显示进度条
-  vitePlugins.push(ConfigProgressPlugin());
-
-  //styleImport
-  vitePlugins.push(ConfigStyleImport());
-
-  // eruda
-  VITE_USE_ERUDA && vitePlugins.push(ConfigEruda());
-
-  // rollup-plugin-visualizer
-  vitePlugins.push(ConfigVisualizerConfig());
-
-  // vite-plugin-mock
-  VITE_USE_MOCK && vitePlugins.push(ConfigMockPlugin(isBuild));
+  if (VITE_PWA_ENABLED) {
+    vitePlugins.push(ConfigPwaPlugin());
+  }
 
   if (isBuild) {
-    // vite-plugin-imagemin
-    vitePlugins.push(ConfigImageminPlugin());
-
-    // vite-plugin-svg-icons
-    vitePlugins.push(ConfigSvgIconsPlugin(isBuild));
+    if (VITE_IMAGE_OPTIMIZE) {
+      vitePlugins.push(ConfigImageOptimizerPlugin());
+    }
+    // 开启.gz压缩
+    if (VITE_USE_COMPRESS) {
+      vitePlugins.push(ConfigCompressPlugin());
+    }
   }
 
   return vitePlugins;
